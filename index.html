@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f17">
+  <title>Geoportal Ecuador</title>
+  <meta name="description" content="Geoportal de provincias, cantones, parroquias y red vial estatal del Ecuador">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="map" class="mapa" aria-label="Mapa del Ecuador"></div>
+
+  <!-- ================= BARRA SUPERIOR ================= -->
+  <header class="barra vidrio">
+    <div class="marca">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg></div>
+      <div class="marca-txt">
+        <h1 id="titulo">Geoportal Ecuador</h1>
+        <p id="subtitulo"></p>
+      </div>
+    </div>
+
+    <nav id="migas" class="migas" aria-label="Selección actual"></nav>
+
+    <div class="acciones">
+      <span id="visitas" class="pildora" title="Visitas al geoportal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z"/></svg>
+        <b id="visitas-total">—</b><span class="solo-ancho">visitas</span>
+      </span>
+      <button id="btn-qr" class="btn-icono" title="Código QR para abrir en el celular" aria-label="Código QR">
+        <svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h2v2h-2v-2Zm2 2h2v2h-2v-2Zm2-2h2v2h-2v-2Zm2 2h2v2h-2v-2Zm-6 2h2v2h-2v-2Zm2 2h2v2h-2v-2Zm2-2h2v2h-2v-2Zm2 2h2v2h-2v-2Z"/></svg>
+      </button>
+      <button id="btn-exportar" class="btn primario" title="Exportar el mapa con los filtros actuales">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="solo-ancho">Exportar</span>
+      </button>
+      <button id="btn-login" class="btn">Ingresar</button>
+      <div id="usuario-chip" class="usuario-chip" hidden>
+        <span class="avatar" id="usuario-avatar">A</span>
+        <span class="solo-ancho" id="usuario-nombre"></span>
+        <button id="btn-logout" class="enlace" title="Cerrar sesión">Salir</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= PANEL IZQUIERDO ================= -->
+  <aside id="panel-izq" class="panel izq vidrio">
+    <nav class="pestanas" role="tablist">
+      <button role="tab" class="activa" data-tab="explorar">Explorar</button>
+      <button role="tab" data-tab="aportar">Aportar</button>
+      <button role="tab" data-tab="admin">Visitas</button>
+    </nav>
+
+    <section id="tab-explorar" class="tab activa">
+      <h2 class="titulo-sec">Filtros territoriales</h2>
+      <label class="campo">Provincia<select id="f-prov"><option value="">Todo el país</option></select></label>
+      <label class="campo">Cantón<select id="f-can" disabled><option value="">Todos los cantones</option></select></label>
+      <label class="campo">Parroquia<select id="f-par" disabled><option value="">Todas las parroquias</option></select></label>
+      <p class="pista">También puedes hacer clic en el mapa para bajar de nivel.</p>
+
+      <h2 class="titulo-sec">Estado de la red vial</h2>
+      <div class="chips" id="f-estado">
+        <label class="chip-f"><input type="checkbox" value="Muy Bueno" checked><i style="--c:var(--e-muybueno)"></i>Muy bueno</label>
+        <label class="chip-f"><input type="checkbox" value="Bueno" checked><i style="--c:var(--e-bueno)"></i>Bueno</label>
+        <label class="chip-f"><input type="checkbox" value="Regular" checked><i style="--c:var(--e-regular)"></i>Regular</label>
+        <label class="chip-f"><input type="checkbox" value="Malo" checked><i style="--c:var(--e-malo)"></i>Malo</label>
+      </div>
+      <div class="segmento" id="f-jer" role="group" aria-label="Jerarquía vial">
+        <button data-v="" class="activo">Todas</button><button data-v="Arterial">Arteriales</button><button data-v="Colectora">Colectoras</button>
+      </div>
+      <button id="btn-limpiar" class="btn sec ancho">Limpiar filtros</button>
+
+      <h2 class="titulo-sec">Capas</h2>
+      <div class="capas">
+        <label class="capa"><input type="checkbox" data-capa="red_vial" checked><span class="sw"></span>Red vial estatal</label>
+        <label class="capa"><input type="checkbox" data-capa="provincias" checked><span class="sw"></span>Provincias</label>
+        <label class="capa"><input type="checkbox" data-capa="cantones" checked><span class="sw"></span>Cantones</label>
+        <label class="capa"><input type="checkbox" data-capa="parroquias" checked><span class="sw"></span>Parroquias</label>
+        <label class="capa"><input type="checkbox" data-capa="aportes" checked><span class="sw"></span>Aportes ciudadanos</label>
+      </div>
+
+      <h2 class="titulo-sec">Ráster · Ellipsis Drive</h2>
+      <div id="rasters" class="rasters"><p class="pista">Configura tu capa pública de Ellipsis Drive en js/config.js.</p></div>
+      <label class="campo">Colorear parroquias por
+        <select id="f-tema">
+          <option value="densidad">Densidad vial (km / 100 km²)</option>
+          <option value="buen_estado">% de vías en buen estado</option>
+          <option value="tipo">Tipo de parroquia</option>
+          <option value="">Sin color</option>
+        </select>
+      </label>
+      <div id="leyenda-tema" class="leyenda-tema"></div>
+
+      <h2 class="titulo-sec">Mapa base</h2>
+      <div class="bases" id="bases"></div>
+    </section>
+
+    <section id="tab-aportar" class="tab">
+      <form id="form-aporte" novalidate>
+        <h2 class="titulo-sec">Formulario de recolección</h2>
+        <p class="pista">Cualquier persona puede registrar un punto, sin crear cuenta. Se guarda en PostGIS y aparece al instante en el mapa y en el dashboard.</p>
+        <label class="campo">Categoría
+          <select name="categoria">
+            <option>Vía en mal estado</option><option>Punto de interés</option><option>Riesgo</option><option>Servicio</option><option>Otro</option>
+          </select>
+        </label>
+        <label class="campo">Descripción
+          <textarea name="descripcion" rows="3" maxlength="500" placeholder="¿Qué observas en este lugar?"></textarea>
+        </label>
+        <label class="campo">Tu nombre (opcional)
+          <input name="nombre" maxlength="80" autocomplete="name" placeholder="Anónimo">
+        </label>
+        <div class="fila">
+          <button type="button" id="btn-gps" class="btn sec">📍 Mi ubicación</button>
+          <button type="button" id="btn-clic" class="btn sec">🖱 Clic en mapa</button>
+        </div>
+        <p id="coords-aporte" class="pista">Sin ubicación seleccionada.</p>
+        <button type="submit" class="btn primario ancho">Guardar aporte</button>
+        <p id="msg-aporte" class="mensaje" role="status"></p>
+      </form>
+    </section>
+
+    <section id="tab-admin" class="tab">
+      <div class="kpis mini" id="kpis-visitas"></div>
+      <div id="admin-bloqueado" class="bloqueado">
+        <div class="candado">🔒</div>
+        <p>El detalle diario de visitas y la gestión de aportes están disponibles al iniciar sesión.</p>
+        <button class="btn primario" data-abrir-login>Ingresar</button>
+      </div>
+      <div id="admin-contenido" hidden>
+        <h2 class="titulo-sec">Visitas de los últimos 30 días</h2>
+        <div id="graf-visitas" class="columnas"></div>
+        <h2 class="titulo-sec">Últimos aportes</h2>
+        <ul id="lista-aportes" class="lista-aportes"></ul>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ================= PANEL DERECHO: INDICADORES ================= -->
+  <aside id="panel-der" class="panel der vidrio">
+    <div class="cab-ind">
+      <div>
+        <p class="sobretitulo" id="ind-nivel">Ecuador</p>
+        <h2 id="ind-titulo" class="ind-titulo">Todo el país</h2>
+      </div>
+      <button id="btn-plegar" class="btn-icono chico" title="Plegar indicadores" aria-label="Plegar indicadores">›</button>
+    </div>
+    <div class="cuerpo-ind">
+      <div class="kpis" id="kpis"></div>
+      <div class="tarjeta">
+        <h3>Estado de la red vial estatal <small>km dentro del área</small></h3>
+        <div class="dona-caja">
+          <svg id="dona" viewBox="0 0 120 120" class="dona" role="img" aria-label="Kilómetros por estado"></svg>
+          <ul id="dona-leyenda" class="dona-leyenda"></ul>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <h3>Tipo de rodadura <small>km de tramos que cruzan el área</small></h3>
+        <div id="graf-rodadura" class="barras"></div>
+      </div>
+      <div class="tarjeta">
+        <h3>Aportes ciudadanos por categoría <small>formulario de recolección · dentro del área</small></h3>
+        <div id="graf-aportes" class="barras"></div>
+      </div>
+      <div class="tarjeta">
+        <h3 id="rank-titulo">Ranking por densidad vial</h3>
+        <div id="graf-ranking" class="barras clic"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="tarjeta-hover" class="tarjeta-hover vidrio" hidden></div>
+  <div id="coords" class="coords vidrio"></div>
+  <button id="btn-movil-panel" class="btn-flotante" aria-label="Filtros">☰ Filtros</button>
+  <button id="btn-movil-ind" class="btn-flotante der" aria-label="Indicadores">📊</button>
+
+  <!-- ================= MODALES ================= -->
+  <dialog id="dlg-login" class="dialogo">
+    <form id="form-login" method="dialog" novalidate>
+      <div class="dlg-cab"><h2>Ingresar al geoportal</h2><button type="button" class="cerrar" data-cerrar>✕</button></div>
+      <label class="campo">Usuario<input name="usuario" autocomplete="username" required></label>
+      <label class="campo">Contraseña
+        <span class="pass"><input name="clave" type="password" autocomplete="current-password" required>
+        <button type="button" class="enlace" id="ver-clave">Mostrar</button></span>
+      </label>
+      <p id="msg-login" class="mensaje" role="alert"></p>
+      <button type="submit" class="btn primario ancho" id="btn-entrar">Entrar</button>
+      <p class="pista" id="nota-login"></p>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-qr" class="dialogo">
+    <div class="dlg-cab"><h2>Ver en el celular</h2><button type="button" class="cerrar" data-cerrar>✕</button></div>
+    <div class="qr-caja"><div id="qr-img" class="qr-img"></div></div>
+    <p class="pista centrado">Escanea con la cámara. El enlace conserva los filtros actuales.</p>
+    <input id="qr-url" class="url" readonly>
+    <div class="fila">
+      <button id="btn-copiar" class="btn sec">Copiar enlace</button>
+      <button id="btn-qr-png" class="btn primario">Descargar QR (PNG)</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-exportar" class="dialogo">
+    <div class="dlg-cab"><h2>Exportar mapa</h2><button type="button" class="cerrar" data-cerrar>✕</button></div>
+    <p class="pista">Se genera una lámina con el mapa, los filtros activos, los indicadores, la leyenda y un QR al geoportal.</p>
+    <div class="campo">Formato
+      <div class="segmento" id="exp-formato"><button data-v="pdf" class="activo">PDF (A4)</button><button data-v="png">Imagen PNG</button></div>
+    </div>
+    <div class="campo">Resolución
+      <div class="segmento" id="exp-res"><button data-v="150">150 dpi</button><button data-v="300" class="activo">300 dpi</button></div>
+    </div>
+    <label class="campo">Título de la lámina<input id="exp-titulo" maxlength="90"></label>
+    <button id="btn-generar" class="btn primario ancho">Generar</button>
+    <p id="msg-exportar" class="mensaje" role="status"></p>
+  </dialog>
+
+  <div id="capa-estado" class="estado">
+    <div class="tarjeta-estado" id="tarjeta-estado">
+      <div class="radar"><span></span><span></span><span></span></div>
+      <h2 id="estado-titulo">Cargando el territorio…</h2>
+      <p id="estado-texto">Consultando PostGIS.</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
