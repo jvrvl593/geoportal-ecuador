@@ -2,7 +2,9 @@
 
 Este geoportal sigue la ruta del curso **Geoportales con IA**: QGIS → PostGIS/Supabase → Leaflet → Ellipsis Drive → Vercel.
 
-**Capas:** provincias, cantones y parroquias (CONALI/CNE 2022) y estado de la red vial estatal (MTOP 2019).
+**Capas:** provincias, cantones y parroquias (CONALI/CNE 2022), estado de la red vial estatal (MTOP 2019), eventos adversos de la época lluviosa y El Niño 2026 por etapa de alerta (SNGR) y siniestros de tránsito de enero a octubre de 2026 (ANT).
+
+El botón **ⓘ** de la barra superior abre el resumen del geoportal, que también aparece en la primera visita.
 
 ---
 
@@ -15,6 +17,7 @@ El profesor pide una URL pública que se abra en cualquier navegador **sin inici
 | **Formulario de recolección** | Pestaña **Aportar**: es público, toma el GPS o un clic en el mapa y guarda en PostGIS. | Envía un punto desde el celular **sin iniciar sesión** y revisa la tabla `aportes` en Supabase o en QGIS. |
 | **Capa ráster de Ellipsis Drive** | Sección **Ráster · Ellipsis Drive** del panel, con su marco 🛰 en el mapa. | Abre la URL en una ventana de incógnito y comprueba que la imagen carga. |
 | **Dashboard** | Panel derecho: indicadores, dona por estado, rodadura, aportes por categoría y ranking. Responde a los filtros. | Elige una provincia y mira cómo cambian los indicadores. |
+| Riesgos 2026 | Pestaña **Riesgos 2026**: línea de alertas (amarilla 18 may, naranja 20 jul, roja 29 ago, emergencia 13 dic), filtros de siniestros por mes y gravedad, y la tarjeta «Riesgos 2026 en el área» del dashboard. | Apaga una etapa o toca un mes en el gráfico y mira el mapa. |
 | Abre sin login | El login es **opcional** y solo sirve para administrar (estadísticas diarias y borrar aportes). | Abre la URL en incógnito. |
 
 Además incluye un contador de visitas, un QR para el celular, exportación de láminas a PDF o PNG y filtros encadenados.
@@ -40,6 +43,7 @@ Abre http://127.0.0.1:8080. El usuario demo es `admin` con la contraseña `Geopo
      - red vial MTOP → `red_vial_estatal`
 
      Después ejecuta en el SQL Editor, en este orden: `sql/01_tablas.sql`, `sql/02_vistas_funciones.sql` y `sql/03_seguridad_rls.sql`.
+     Para los riesgos 2026 ejecuta `sql/04_riesgos_2026.sql`, importa `data/eventos.geojson` en `eventos_2026` y `data/siniestros.geojson` en `siniestros_2026`, y luego `refresh materialized view public.capas_riesgo;`.
    - **Script automático.** Crea `geoportal/.env.local` con `DATABASE_URL=...`, la cadena *Session pooler* de Supabase › Connect. Ese archivo **no** se sube a GitHub. Luego ejecuta:
      ```powershell
      pip install "psycopg[binary]" pyshp shapely pyproj
@@ -98,3 +102,15 @@ data/   provincias, cantones, parroquias, red_vial, aportes (.geojson)
 sql/    01_tablas · 02_vistas_funciones · 03_seguridad_rls
 tools/  preparar_capas.py · cargar_supabase.py
 ```
+
+## Riesgos 2026: de dónde salen los datos
+- **Eventos adversos** (`data/eventos.geojson`, tabla `eventos_2026`). Salen del consolidado de eventos adversos de la SNGR, categorías *Época Lluviosa* y *El Niño*, desde el 18 de mayo de 2026, fecha de la alerta amarilla. Cada evento lleva la alerta vigente en su fecha:
+  - amarilla: SNGR-117-2026, 18 de mayo
+  - naranja: SNGR-193-2026, 20 de julio
+  - roja: SNGR-238-2026, 29 de agosto
+  - emergencia nacional: SNGR-447-2026, 13 de diciembre
+- **Personas impactadas** = afectadas + damnificadas. La SNGR las registra como categorías separadas.
+- **Siniestros de tránsito** (`data/siniestros.geojson`, tabla `siniestros_2026`). Salen del consolidado de la ANT de 2026 y cubren de enero a octubre, el último mes publicado.
+  - Unos 7.200 registros tenían la coordenada sin coma decimal (por ejemplo `-784918691`). Se corrigieron reubicando la coma y validando que el punto cayera en su provincia.
+  - 5 registros sin coordenada válida se descartaron.
+- Cuando la ANT publique noviembre, regenera el GeoJSON, recarga la tabla y ejecuta `refresh materialized view public.capas_riesgo;`.

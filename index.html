@@ -25,6 +25,9 @@
     <nav id="migas" class="migas" aria-label="Selección actual"></nav>
 
     <div class="acciones">
+      <button id="btn-acerca" class="btn-icono" title="Acerca del geoportal" aria-label="Acerca del geoportal">
+        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg>
+      </button>
       <span id="visitas" class="pildora" title="Visitas al geoportal">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z"/></svg>
         <b id="visitas-total">—</b><span class="solo-ancho">visitas</span>
@@ -49,6 +52,7 @@
   <aside id="panel-izq" class="panel izq vidrio">
     <nav class="pestanas" role="tablist">
       <button role="tab" class="activa" data-tab="explorar">Explorar</button>
+      <button role="tab" data-tab="riesgos">Riesgos 2026</button>
       <button role="tab" data-tab="aportar">Aportar</button>
       <button role="tab" data-tab="admin">Visitas</button>
     </nav>
@@ -79,6 +83,8 @@
         <label class="capa"><input type="checkbox" data-capa="cantones" checked><span class="sw"></span>Cantones</label>
         <label class="capa"><input type="checkbox" data-capa="parroquias" checked><span class="sw"></span>Parroquias</label>
         <label class="capa"><input type="checkbox" data-capa="aportes" checked><span class="sw"></span>Aportes ciudadanos</label>
+        <label class="capa"><input type="checkbox" data-capa="eventos" checked><span class="sw"></span>Eventos · época lluviosa y El Niño 2026</label>
+        <label class="capa"><input type="checkbox" data-capa="siniestros" checked><span class="sw"></span>Siniestros de tránsito 2026</label>
       </div>
 
       <h2 class="titulo-sec">Ráster · Ellipsis Drive</h2>
@@ -95,6 +101,28 @@
 
       <h2 class="titulo-sec">Mapa base</h2>
       <div class="bases" id="bases"></div>
+    </section>
+
+    <section id="tab-riesgos" class="tab">
+      <h2 class="titulo-sec">Época lluviosa y fenómeno El Niño 2026</h2>
+      <label class="capa"><input type="checkbox" data-capa="eventos" checked><span class="sw"></span>Mostrar eventos adversos en el mapa</label>
+      <p class="pista">Eventos registrados por la SNGR desde la alerta amarilla. Cada punto toma el color de la alerta vigente el día del evento. Toca una etapa para mostrarla u ocultarla.</p>
+      <ol id="linea-alertas" class="linea-alertas"></ol>
+
+      <h2 class="titulo-sec">Siniestros de tránsito 2026</h2>
+      <label class="capa"><input type="checkbox" data-capa="siniestros" checked><span class="sw"></span>Mostrar siniestros en el mapa</label>
+      <label class="campo">Mes
+        <select id="f-mes"><option value="0">Enero a octubre</option></select>
+      </label>
+      <div class="segmento" id="f-grav" role="group" aria-label="Gravedad">
+        <button data-v="" class="activo">Todos</button><button data-v="heridos">Con lesionados</button><button data-v="fatal">Con fallecidos</button>
+      </div>
+      <div class="leyenda-tema">
+        <div class="ley-item"><i class="pt" style="background:#29c5f6"></i>Siniestro de tránsito</div>
+        <div class="ley-item"><i class="pt fatal"></i>Siniestro con fallecidos</div>
+      </div>
+      <p class="pista">Fuente: base de datos de la ANT. Incluye de enero a octubre de 2026, el último mes publicado (noviembre aún no está disponible).</p>
+      <p id="msg-riesgos" class="pista"></p>
     </section>
 
     <section id="tab-aportar" class="tab">
@@ -150,6 +178,14 @@
     <div class="cuerpo-ind">
       <div class="kpis" id="kpis"></div>
       <div class="tarjeta">
+        <h3>Riesgos 2026 en el área <small id="riesgo-nota">Cargando eventos y siniestros…</small></h3>
+        <div class="kpis mini" id="kpis-riesgo"></div>
+        <h3 class="sub">Eventos por tipo</h3>
+        <div id="graf-eventos" class="barras"></div>
+        <h3 class="sub">Siniestros de tránsito por mes <small>toca un mes para filtrar el mapa</small></h3>
+        <div id="graf-meses" class="barras clic"></div>
+      </div>
+      <div class="tarjeta">
         <h3>Estado de la red vial estatal <small>km dentro del área</small></h3>
         <div class="dona-caja">
           <svg id="dona" viewBox="0 0 120 120" class="dona" role="img" aria-label="Kilómetros por estado"></svg>
@@ -189,6 +225,26 @@
       <button type="submit" class="btn primario ancho" id="btn-entrar">Entrar</button>
       <p class="pista" id="nota-login"></p>
     </form>
+  </dialog>
+
+  <dialog id="dlg-acerca" class="dialogo ancho">
+    <div class="dlg-cab"><h2>Acerca del geoportal</h2><button type="button" class="cerrar" data-cerrar>✕</button></div>
+    <div class="acerca">
+      <p class="lead"><b>Geoportal Ecuador</b> reúne en un solo mapa web el territorio del país y sus riesgos de 2026: la división político-administrativa (24 provincias, cantones y parroquias), la red vial estatal y su estado, los eventos adversos de la época lluviosa y del fenómeno El Niño y los siniestros de tránsito. Sirve para ver dónde se concentran los daños y las vías críticas y para comparar territorios con indicadores que cambian según el filtro.</p>
+      <h3>Qué puedes hacer</h3>
+      <ul>
+        <li><b>Filtrar</b> por provincia, cantón o parroquia, o con un clic en el mapa; los indicadores y gráficos se recalculan.</li>
+        <li><b>Seguir las alertas de 2026</b> (pestaña Riesgos): amarilla el 18 de mayo, naranja el 20 de julio, roja el 29 de agosto y emergencia nacional el 13 de diciembre, con los eventos de cada etapa.</li>
+        <li><b>Revisar los siniestros de tránsito</b> de enero a octubre de 2026 por mes y gravedad.</li>
+        <li><b>Registrar un aporte ciudadano</b> con el formulario; se guarda en la base de datos al instante.</li>
+        <li>Ver la <b>cobertura del suelo 2024</b> (ráster de Ellipsis Drive), <b>exportar</b> el mapa en PDF o PNG y <b>compartirlo</b> por QR.</li>
+      </ul>
+      <h3>Cómo está hecho</h3>
+      <p>Leaflet en el navegador · Supabase (PostgreSQL + PostGIS) con su API REST · Ellipsis Drive (WMS) · publicado en Vercel. Proyecto final del curso <i>Geoportales con IA</i>.</p>
+      <h3>Fuentes</h3>
+      <p class="pista">CONALI / CNE 2022 (límites) · MTOP 2019 (red vial estatal) · SNGR (eventos adversos y resoluciones de alerta 2026) · ANT (siniestros de tránsito 2026) · MapBiomas Ecuador (cobertura 2024).</p>
+    </div>
+    <button class="btn primario ancho" data-cerrar>Explorar el mapa</button>
   </dialog>
 
   <dialog id="dlg-qr" class="dialogo">
