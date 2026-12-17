@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","geometry":{"type":"Point","coordinates":[-79.201,-3.9985]},"properties":{"id":1,"categoria":"Vía en mal estado","descripcion":"Bache profundo en la vía (dato de ejemplo)","responsable":"Demo","creado":"2026-12-10T19:00:00-05:00"}},
+{"type":"Feature","geometry":{"type":"Point","coordinates":[-78.512,-0.22]},"properties":{"id":2,"categoria":"Punto de interés","descripcion":"Mirador con buena vista de la ciudad (dato de ejemplo)","responsable":"Demo","creado":"2026-12-10T19:00:00-05:00"}},
+{"type":"Feature","geometry":{"type":"Point","coordinates":[-79.885,-2.195]},"properties":{"id":3,"categoria":"Riesgo","descripcion":"Zona propensa a inundación en temporada lluviosa (dato de ejemplo)","responsable":"Demo","creado":"2026-12-10T19:00:00-05:00"}}
+]}
