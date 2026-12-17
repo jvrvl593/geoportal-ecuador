@@ -75,12 +75,12 @@
   L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 
-  [["parr", 405], ["mascara", 410], ["raster", 412], ["cant", 415], ["prov", 420], ["vias", 430], ["aportes", 440], ["etq", 450]]
+  [["parr", 405], ["mascara", 410], ["raster", 412], ["cant", 415], ["prov", 420], ["vias", 430], ["sini", 433], ["even", 436], ["aportes", 440], ["etq", 450]]
     .forEach(function (p) { map.createPane(p[0]).style.zIndex = p[1]; });
   map.getPane("etq").style.pointerEvents = "none";
   map.getPane("mascara").style.pointerEvents = "none";
   var lienzo = {};
-  ["parr", "mascara", "cant", "prov", "vias", "aportes"].forEach(function (p) { lienzo[p] = L.canvas({ pane: p, padding: 0.3 }); });
+  ["parr", "mascara", "cant", "prov", "vias", "sini", "even", "aportes"].forEach(function (p) { lienzo[p] = L.canvas({ pane: p, padding: 0.3 }); });
 
   var BASES = [
     { id: "oscuro", nombre: "Oscuro", url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", attr: "Tiles &copy; Esri", nativo: 16 },
@@ -118,6 +118,18 @@
   var estadosOn = { "Muy Bueno": true, "Bueno": true, "Regular": true, "Malo": true };
   var jerarquia = "";
   var tema = "densidad";
+  // Riesgos 2026: etapas de alerta (SNGR) y filtros de siniestros (ANT)
+  var FASES = [
+    { k: "Amarilla", et: "Alerta amarilla", fecha: "18 may 2026", res: "SNGR-117-2026", alcance: "17 provincias · 143 cantones", color: "#f5c400" },
+    { k: "Naranja", et: "Alerta naranja", fecha: "20 jul 2026", res: "SNGR-193-2026", alcance: "17 provincias · 143 cantones · 491 parroquias bajo 1.500 m", color: "#f08c00" },
+    { k: "Roja", et: "Alerta roja nacional", fecha: "29 ago 2026", res: "SNGR-238-2026", alcance: "Todo el país, según el informe técnico ERFEN", color: "#e03131" },
+    { k: "Emergencia", et: "Declaratoria de emergencia", fecha: "13 dic 2026", res: "SNGR-447-2026", alcance: "Emergencia nacional por 90 días · 24 provincias", color: "#b04ae0" }
+  ];
+  var COLOR_FASE = {}; FASES.forEach(function (f) { COLOR_FASE[f.k] = f.color; });
+  var MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  var COLOR_SINI = "#29c5f6";
+  var fasesOn = { Amarilla: true, Naranja: true, Roja: true, Emergencia: true };
+  var mesSin = 0, gravedad = "";
 
   function codSel() { return sel.q || sel.c || sel.p || ""; }
   function nivel() { return sel.q ? 3 : sel.c ? 2 : sel.p ? 1 : 0; }
@@ -132,6 +144,9 @@
     }
     jerarquia = h.get("j") || "";
     tema = h.has("t") ? h.get("t") : "densidad";
+    if (h.get("f")) { var foff = h.get("f").split(","); Object.keys(fasesOn).forEach(function (k) { fasesOn[k] = foff.indexOf(k) < 0; }); }
+    mesSin = Math.min(12, Math.max(0, +h.get("m") || 0));
+    gravedad = /^(fatal|heridos)$/.test(h.get("g") || "") ? h.get("g") : "";
     return h.get("b") || "oscuro";
   }
   function guardarHash() {
@@ -142,6 +157,10 @@
     if (jerarquia) h.set("j", jerarquia);
     if (tema !== "densidad") h.set("t", tema);
     if (baseActual !== "oscuro") h.set("b", baseActual);
+    var foff = Object.keys(fasesOn).filter(function (k) { return !fasesOn[k]; });
+    if (foff.length) h.set("f", foff.join(","));
+    if (mesSin) h.set("m", mesSin);
+    if (gravedad) h.set("g", gravedad);
     var s = h.toString();
     history.replaceState(null, "", location.pathname + location.search.replace(/[?&]ref=qr/, "") + (s ? "#" + s : ""));
   }
@@ -489,6 +508,7 @@
     migas();
     indicadores();
     leyendaTema();
+    riesgos();
     guardarHash();
     if (opciones.volar !== false) volar();
   }
@@ -566,6 +586,8 @@
   });
   $$("input[data-capa]").forEach(function (chk) {
     chk.addEventListener("change", function () {
+      // el mismo interruptor puede estar en "Capas" y en "Riesgos 2026": se mantienen sincronizados
+      $$('input[data-capa="' + chk.dataset.capa + '"]').forEach(function (o) { o.checked = chk.checked; });
       var c = capas[chk.dataset.capa]; if (!c) return;
       if (chk.checked) c.addTo(map); else map.removeLayer(c);
     });
@@ -719,6 +741,173 @@
     var filas = lista.map(function (h) { return { k: h.nombre, v: h.a.densidad, cod: h.cod, activo: h.cod === sel.q }; })
       .sort(function (a, b) { return b.v - a.v; }).slice(0, 12);
     barras($("graf-ranking"), filas, { dec: true, suf: " km/100 km²", clic: function (f) { elegir(f.cod.length === 2 ? 1 : f.cod.length === 4 ? 2 : 3, f.cod); } });
+  }
+
+  /* =====================================================================
+     8b. RIESGOS 2026 · eventos adversos (SNGR) y siniestros de tránsito (ANT)
+     Se cargan después de las capas base para no demorar la primera vista.
+     ===================================================================== */
+  var riesgoListo = false, claveRiesgo = null;
+  var POPUP_RIESGO = { maxWidth: 300, autoPanPaddingTopLeft: L.point(20, 90), autoPanPaddingBottomRight: L.point(20, 40) };
+
+  function cargarRiesgos() {
+    $("msg-riesgos").textContent = "Cargando eventos y siniestros…";
+    return Promise.all([cargarCapa("eventos"), cargarCapa("siniestros")]).then(function (r) {
+      datos.eventos = r[0]; datos.siniestros = r[1];
+      // los siniestros con fallecidos se dibujan al final para que queden encima
+      datos.siniestros.features.sort(function (a, b) { return (a.properties.fallecidos > 0) - (b.properties.fallecidos > 0); });
+      crearCapasRiesgo();
+      llenarMeses();
+      riesgoListo = true;
+      $("msg-riesgos").textContent = "";
+      riesgos();
+    }).catch(function (e) {
+      console.warn("Riesgos:", e);
+      $("msg-riesgos").textContent = "No se pudieron cargar los eventos y siniestros (" + e.message + ").";
+      $("riesgo-nota").textContent = "Sin datos de riesgos";
+    });
+  }
+
+  function evVisible(p) { return fasesOn[p.fase] !== false && enSel(p.cod); }
+  function siVisible(p, ignorarMes) {
+    return (ignorarMes || !mesSin || p.mes === mesSin) && enSel(p.cod) &&
+      (gravedad === "fatal" ? p.fallecidos > 0 : gravedad === "heridos" ? p.lesionados > 0 : true);
+  }
+  function fechaLarga(f) { return f ? new Date(String(f).slice(0, 10) + "T12:00:00").toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }) : ""; }
+  function lugarDe(cod) {
+    var par = idx.parr[cod];
+    return par ? par.properties.nombre + " · " + par.properties.canton + " · " + par.properties.provincia : cod;
+  }
+  function etiquetaFase(k) { return k === "Emergencia" ? "Emergencia nacional" : "Alerta " + String(k).toLowerCase(); }
+
+  function crearCapasRiesgo() {
+    capas.eventos = L.geoJSON(null, {
+      pane: "even", filter: function (f) { return evVisible(f.properties); },
+      pointToLayer: function (f, ll) {
+        var p = f.properties;
+        return L.circleMarker(ll, { renderer: lienzo.even, radius: 3.5 + Math.min(7, Math.sqrt(p.afectadas || 0) / 3),
+          color: "rgba(10,12,18,.8)", weight: 1, fillColor: COLOR_FASE[p.fase] || "#8a8f99", fillOpacity: 0.92 });
+      },
+      onEachFeature: function (f, l) {
+        l.bindPopup(function () {
+          var p = f.properties, claro = p.fase === "Amarilla" || p.fase === "Naranja";
+          return '<div class="ficha"><span class="estado-tag" style="background:' + COLOR_FASE[p.fase] + ";color:" + (claro ? "#0b0b0b" : "#fff") + '">' +
+            esc(etiquetaFase(p.fase)) + "</span><h4>" + esc(p.evento) + "</h4>" + tabla([
+              ["Fecha", fechaLarga(p.fecha)], ["Categoría", p.categoria], ["Causa", p.causa], ["Sector", p.lugar], ["Parroquia", lugarDe(p.cod)],
+              ["Personas afectadas", fmt0.format(p.afectadas || 0)], ["Damnificadas", p.damnificadas ? fmt0.format(p.damnificadas) : ""],
+              ["Fallecidas", p.fallecidas ? fmt0.format(p.fallecidas) : ""], ["Viviendas afectadas", p.viviendas ? fmt0.format(p.viviendas) : ""],
+              ["Fuente", "SNGR · eventos adversos 2026"]]) + "</div>";
+        }, POPUP_RIESGO);
+        l.on("click", L.DomEvent.stopPropagation);
+      }
+    });
+    capas.siniestros = L.geoJSON(null, {
+      pane: "sini", filter: function (f) { return siVisible(f.properties); },
+      pointToLayer: function (f, ll) {
+        return L.circleMarker(ll, f.properties.fallecidos > 0
+          ? { renderer: lienzo.sini, radius: 4.2, color: COLOR_SINI, weight: 1.6, fillColor: "#ffffff", fillOpacity: 1 }
+          : { renderer: lienzo.sini, radius: 2.4, stroke: false, fillColor: COLOR_SINI, fillOpacity: 0.55 });
+      },
+      onEachFeature: function (f, l) {
+        l.bindPopup(function () {
+          var p = f.properties;
+          return '<div class="ficha"><span class="estado-tag" style="background:' + (p.fallecidos ? "#ffffff" : COLOR_SINI) + '">Siniestro de tránsito</span>' +
+            "<h4>" + esc(p.tipo) + "</h4>" + tabla([["Fecha", fechaLarga(p.fecha)], ["Causa probable", p.causa], ["Fallecidos", fmt0.format(p.fallecidos || 0)],
+              ["Lesionados", fmt0.format(p.lesionados || 0)], ["Parroquia", lugarDe(p.cod)], ["Fuente", "ANT · siniestros 2026"]]) + "</div>";
+        }, POPUP_RIESGO);
+        l.on("click", L.DomEvent.stopPropagation);
+      }
+    });
+    ["eventos", "siniestros"].forEach(function (k) {
+      var chk = document.querySelector('input[data-capa="' + k + '"]');
+      if (!chk || chk.checked) capas[k].addTo(map);
+    });
+  }
+
+  function llenarMeses() {
+    var max = 0;
+    datos.siniestros.features.forEach(function (f) { if (f.properties.mes > max) max = f.properties.mes; });
+    var el = $("f-mes");
+    el.options[0].textContent = max ? "Enero a " + MESES[max - 1].toLowerCase() : "Todos los meses";
+    for (var m = 1; m <= max; m++) el.add(new Option(MESES[m - 1], m));
+    if (mesSin > max) mesSin = 0;
+    el.value = mesSin;
+  }
+
+  function riesgos() {
+    lineaAlertas();
+    if (!riesgoListo) return;
+    var clave = [codSel(), JSON.stringify(fasesOn), mesSin, gravedad].join("|");
+    if (clave !== claveRiesgo) {         // redibuja los puntos solo si cambió un filtro que los afecta
+      claveRiesgo = clave;
+      capas.eventos.clearLayers(); capas.eventos.addData(datos.eventos);
+      capas.siniestros.clearLayers(); capas.siniestros.addData(datos.siniestros);
+    }
+    indicadoresRiesgo();
+  }
+
+  function lineaAlertas() {
+    var n = {};
+    if (riesgoListo) datos.eventos.features.forEach(function (f) { var p = f.properties; if (enSel(p.cod)) n[p.fase] = (n[p.fase] || 0) + 1; });
+    $("linea-alertas").innerHTML = FASES.map(function (f) {
+      return '<li><button type="button" class="etapa" data-k="' + f.k + '" aria-pressed="' + (fasesOn[f.k] !== false) + '" style="--c:' + f.color + '">' +
+        '<span class="punto"></span><span><b>' + esc(f.et) + "</b><small>" + esc(f.fecha) + " · Res. " + esc(f.res) + "</small><small>" + esc(f.alcance) + "</small></span>" +
+        '<span class="n">' + (riesgoListo ? fmt0.format(n[f.k] || 0) : "…") + "<small>eventos</small></span></button></li>";
+    }).join("");
+  }
+  $("linea-alertas").addEventListener("click", function (e) {
+    var b = e.target.closest(".etapa"); if (!b) return;
+    fasesOn[b.dataset.k] = !fasesOn[b.dataset.k];
+    riesgos(); guardarHash();
+  });
+  $("f-mes").addEventListener("change", function () { mesSin = +this.value || 0; riesgos(); guardarHash(); });
+  $$("#f-grav button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      gravedad = b.dataset.v;
+      $$("#f-grav button").forEach(function (x) { x.classList.toggle("activo", x === b); });
+      riesgos(); guardarHash();
+    });
+  });
+
+  function indicadoresRiesgo() {
+    var prop = function (f) { return f.properties; };
+    var ev = datos.eventos.features.map(prop).filter(evVisible);
+    var siTodos = datos.siniestros.features.map(prop).filter(function (p) { return siVisible(p, true); });
+    var si = mesSin ? siTodos.filter(function (p) { return p.mes === mesSin; }) : siTodos;
+    var suma = function (l, k) { return l.reduce(function (s, p) { return s + (p[k] || 0); }, 0); };
+    var fatales = si.filter(function (p) { return p.fallecidos > 0; }).length;
+    var kp = [
+      { v: ev.length, et: "Eventos adversos", extra: fmt0.format(suma(ev, "fallecidas")) + " personas fallecidas", k: "#f08c00" },
+      { v: suma(ev, "afectadas") + suma(ev, "damnificadas"), et: "Personas impactadas", extra: fmt0.format(suma(ev, "afectadas")) + " afectadas · " + fmt0.format(suma(ev, "damnificadas")) + " damnificadas", k: "#e03131" },
+      { v: suma(ev, "viviendas"), et: "Viviendas afectadas", extra: "afectadas o destruidas", k: "#b04ae0" },
+      { v: si.length, et: "Siniestros de tránsito", extra: mesSin ? MESES[mesSin - 1] + " 2026" : $("f-mes").options[0].textContent.toLowerCase() + " 2026", k: COLOR_SINI },
+      { v: suma(si, "fallecidos"), et: "Fallecidos en siniestros", extra: "en " + fmt0.format(fatales) + " siniestros", k: "#ffffff" },
+      { v: suma(si, "lesionados"), et: "Lesionados en siniestros", extra: si.length ? fmt1.format(suma(si, "lesionados") / si.length) + " por siniestro" : "", k: COLOR_SINI }
+    ];
+    var cont = $("kpis-riesgo");
+    if (!cont.children.length) {
+      cont.innerHTML = kp.map(function (k, i) {
+        return '<div class="kpi" style="--k:' + k.k + '"><b id="kr-' + i + '">0</b><span>' + esc(k.et) + '</span><em id="kre-' + i + '"></em></div>';
+      }).join("");
+    }
+    kp.forEach(function (k, i) { animar($("kr-" + i), k.v || 0); $("kre-" + i).textContent = k.extra || ""; });
+    ultimo.riesgo = kp;
+
+    var visibles = FASES.filter(function (f) { return fasesOn[f.k]; }).map(function (f) { return f.k.toLowerCase(); });
+    $("riesgo-nota").textContent = (visibles.length < FASES.length ? "Etapas visibles: " + (visibles.join(", ") || "ninguna") : "Eventos desde la alerta amarilla (18 may)") +
+      " · siniestros " + (gravedad === "fatal" ? "con fallecidos" : gravedad === "heridos" ? "con lesionados" : "de enero a octubre");
+
+    var porTipo = {};
+    ev.forEach(function (p) { porTipo[p.evento || "Otro"] = (porTipo[p.evento || "Otro"] || 0) + 1; });
+    barras($("graf-eventos"), Object.keys(porTipo).map(function (k) { return { k: k, v: porTipo[k] }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 7), { suf: " eventos" });
+
+    var porMes = {}, max = $("f-mes").options.length - 1;
+    siTodos.forEach(function (p) { porMes[p.mes] = (porMes[p.mes] || 0) + 1; });
+    var filas = [];
+    for (var m = 1; m <= max; m++) filas.push({ k: MESES[m - 1], v: porMes[m] || 0, mes: m, activo: m === mesSin });
+    barras($("graf-meses"), filas, { suf: " siniestros", clic: function (f) {
+      mesSin = mesSin === f.mes ? 0 : f.mes; $("f-mes").value = mesSin; riesgos(); guardarHash();
+    } });
   }
 
   /* ---------- Tarjeta flotante al pasar el cursor ---------- */
@@ -1137,6 +1326,9 @@
     filtros.push("Estado vial: " + (off.length ? Object.keys(estadosOn).filter(function (k) { return estadosOn[k]; }).join(", ") : "todos"));
     filtros.push("Jerarquía: " + (jerarquia || "todas"));
     filtros.push("Coropleta: " + ($("f-tema").selectedOptions[0] || {}).text);
+    var fOff = FASES.filter(function (f) { return !fasesOn[f.k]; });
+    if (riesgoListo && map.hasLayer(capas.eventos) && fOff.length) filtros.push("Alertas: " + FASES.filter(function (f) { return fasesOn[f.k]; }).map(function (f) { return f.k.toLowerCase(); }).join(", "));
+    if (riesgoListo && map.hasLayer(capas.siniestros) && (mesSin || gravedad)) filtros.push("Siniestros: " + (mesSin ? MESES[mesSin - 1] : "ene–oct") + (gravedad === "fatal" ? ", con fallecidos" : gravedad === "heridos" ? ", con lesionados" : ""));
     txt(filtros.join("   ·   "), m, 18.5 * u, 3.1 * u, "#9aa3b2");
     txt(cfg.titulo + " · " + new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "long", year: "numeric" }), W - m, 11 * u, 3.3 * u, "#ffffff", 600, "right");
     txt(cfg.institucion || "", W - m, 18.5 * u, 2.9 * u, "#9aa3b2", 400, "right");
@@ -1205,6 +1397,26 @@
     txt("Límite seleccionado", x0 + 9 * u, y, 2.4 * u, "#191919");
     g.fillStyle = "#ee7fac"; g.beginPath(); g.arc(x0 + colDer / 2 + 2 * u, y - 1 * u, 1.3 * u, 0, Math.PI * 2); g.fill();
     txt("Aporte ciudadano", x0 + colDer / 2 + 5 * u, y, 2.4 * u, "#191919");
+    var punto = function (px, py, relleno, borde) {
+      g.beginPath(); g.arc(px, py, 1.3 * u, 0, Math.PI * 2); g.fillStyle = relleno; g.fill();
+      if (borde) { g.strokeStyle = borde; g.lineWidth = 0.45 * u; g.stroke(); }
+    };
+    if (riesgoListo && map.hasLayer(capas.eventos)) {
+      y += 5.5 * u;
+      txt("Eventos 2026 según alerta vigente:", x0, y, 2.3 * u, "#191919", 600); y += 4.2 * u;
+      FASES.forEach(function (f, i) {
+        var lx = x0 + i * colDer / 4;
+        punto(lx + 1.3 * u, y - 1 * u, f.color, "#333333");
+        txt(f.k, lx + 4 * u, y, 2.3 * u, "#191919");
+      });
+    }
+    if (riesgoListo && map.hasLayer(capas.siniestros)) {
+      y += 5.5 * u;
+      punto(x0 + 1.3 * u, y - 1 * u, COLOR_SINI);
+      txt("Siniestro de tránsito", x0 + 4 * u, y, 2.4 * u, "#191919");
+      punto(x0 + colDer / 2 + 2 * u, y - 1 * u, "#ffffff", COLOR_SINI);
+      txt("Con fallecidos", x0 + colDer / 2 + 5 * u, y, 2.4 * u, "#191919");
+    }
 
     // QR al geoportal con los mismos filtros
     var qrTam = 26 * u, qx = W - m - qrTam, qy = H - pie - qrTam - 2 * u;
@@ -1243,8 +1455,18 @@
   $$("#f-estado input").forEach(function (c) { c.checked = estadosOn[c.value] !== false; });
   $$("#f-jer button").forEach(function (x) { x.classList.toggle("activo", x.dataset.v === jerarquia); });
   $("f-tema").value = tema;
+  $$("#f-grav button").forEach(function (x) { x.classList.toggle("activo", x.dataset.v === gravedad); });
   ponerBase(baseInicial);
   if (esMovil()) { $("panel-der").classList.add("plegado"); }
+
+  // Resumen "Acerca del geoportal": botón ⓘ y apertura automática en la primera visita
+  var dlgAcerca = $("dlg-acerca");
+  $("btn-acerca").addEventListener("click", function () { dlgAcerca.showModal(); });
+  function primeraVisita() {
+    var vista = false;
+    try { vista = !!localStorage.getItem("gp_acerca"); localStorage.setItem("gp_acerca", "1"); } catch (e) { vista = true; }
+    if (!vista && !document.querySelector("dialog[open]")) dlgAcerca.showModal();
+  }
 
   cargar().then(function () {
     crearCapas();
@@ -1253,6 +1475,8 @@
     programarRefresco();
     $("capa-estado").classList.add("oculto");
     registrarVisita();
+    cargarRiesgos();
+    setTimeout(primeraVisita, 700);
   }).catch(function (err) {
     console.error(err);
     fallo("No se pudieron cargar las capas", VIVO

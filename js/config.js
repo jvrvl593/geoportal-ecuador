@@ -43,7 +43,7 @@ window.GEOPORTAL_CONFIG = {
   RASTER_NOMBRE: "Ráster (Ellipsis Drive)",
 
   // Fuentes que aparecen en el mapa y en los documentos exportados
-  fuentes: "Límites: CONALI / CNE 2022 · Red vial estatal: MTOP 2019 · Mapa base: Esri, OpenStreetMap",
+  fuentes: "Límites: CONALI / CNE 2022 · Red vial estatal: MTOP 2019 · Eventos adversos: SNGR 2026 · Siniestros: ANT 2026 · Cobertura: MapBiomas · Mapa base: Esri, OpenStreetMap",
 
   centro: [-1.45, -78.4],
   zoom: 7
