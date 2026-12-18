@@ -73,7 +73,7 @@
     .setView(cfg.centro || [-1.45, -78.4], cfg.zoom || 7);
   L.control.zoom({ position: "topright" }).addTo(map);
   L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
-  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  map.attributionControl.setPrefix((cfg.autor ? "Realizado por " + esc(cfg.autor) + " · " : "") + '<a href="https://leafletjs.com">Leaflet</a>');
 
   [["parr", 405], ["mascara", 410], ["raster", 412], ["cant", 415], ["prov", 420], ["vias", 430], ["sini", 433], ["even", 436], ["aportes", 440], ["etq", 450]]
     .forEach(function (p) { map.createPane(p[0]).style.zIndex = p[1]; });
@@ -128,6 +128,57 @@
   var COLOR_FASE = {}; FASES.forEach(function (f) { COLOR_FASE[f.k] = f.color; });
   var MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
   var COLOR_SINI = "#29c5f6";
+
+  // Iconografía: glifos de línea en una caja de 24×24. El mismo trazo se usa en el mapa
+  // (dibujado en canvas, así sale también en el PDF) y en las leyendas (SVG).
+  var GLIFOS = {
+    inundacion: { et: "Inundación", d: "M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0" },
+    deslizamiento: { et: "Deslizamiento / colapso", d: "M2 20h20M2 20L10 6l4 5M14 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 18.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" },
+    lluvia: { et: "Lluvias intensas", d: "M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9.5 1.5A3.5 3.5 0 0 1 17 14H7zM8 17l-1 3M12 17l-1 3M16 17l-1 3" },
+    granizo: { et: "Granizada", d: "M7 13a4 4 0 0 1 0-8 5 5 0 0 1 9.5 1.5A3.5 3.5 0 0 1 17 13H7zM8 17v.5M12 16v.5M16 17v.5M10 20v.5M14 20v.5" },
+    erosion: { et: "Erosión hídrica", d: "M12 3c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9zM3 21h6l2-2 2 2h8" },
+    humedad: { et: "Exceso de humedad", d: "M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11zM9.5 15a2.5 2.5 0 0 0 2.5 2.5" },
+    vendaval: { et: "Vendaval / torbellino", d: "M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" },
+    aluvion: { et: "Aluvión (flujos)", d: "M2 7c3 0 4 3 7 3s4-3 7-3 4 2 6 2M2 13c3 0 4 3 7 3s4-3 7-3 4 2 6 2M6 20a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14 20a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" },
+    hundimiento: { et: "Hundimiento", d: "M2 8h7l3 5 3-5h7M12 13v8M9 18l3 3 3-3" },
+    tormenta: { et: "Tormenta eléctrica", d: "M13 2L5 14h6l-1 8 9-12h-6l1-8z" },
+    otro: { et: "Otro evento", d: "M12 3L2 20h20L12 3zM12 9v5M12 17v.5" },
+    auto: { et: "Siniestro de tránsito", d: "M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14M6 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M15 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" }
+  };
+  var path2D = {};
+  function glifoDe(evento) {
+    var t = String(evento || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (/inund/.test(t)) return "inundacion";
+    if (/desliz|colapso|caida|reptac|derrumb/.test(t)) return "deslizamiento";
+    if (/graniz/.test(t)) return "granizo";
+    if (/lluvia/.test(t)) return "lluvia";
+    if (/erosi/.test(t)) return "erosion";
+    if (/humedad/.test(t)) return "humedad";
+    if (/vendav|torbell|viento/.test(t)) return "vendaval";
+    if (/aluvi|flujo/.test(t)) return "aluvion";
+    if (/hundim|socav/.test(t)) return "hundimiento";
+    if (/torment|electr/.test(t)) return "tormenta";
+    return "otro";
+  }
+  function svgGlifo(k, color, tam) {
+    return '<svg class="glifo" viewBox="0 0 24 24" width="' + (tam || 16) + '" height="' + (tam || 16) + '" aria-hidden="true"><path d="' + GLIFOS[k].d +
+      '" fill="none" stroke="' + (color || "currentColor") + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  // Marcador circular con ícono, dibujado en el canvas (rápido y exportable)
+  var IconoCanvas = L.CircleMarker.extend({
+    _updatePath: function () {
+      var r = this._renderer, ctx = r._ctx;
+      if (!r._drawing || this._empty()) return;
+      var p = this._point, s = this._radius, o = this.options;
+      ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2);
+      ctx.globalAlpha = 1; ctx.fillStyle = o.fillColor; ctx.fill();
+      ctx.lineWidth = 1.4; ctx.strokeStyle = o.color; ctx.stroke();
+      var g = path2D[o.glifo] || (path2D[o.glifo] = new Path2D(GLIFOS[o.glifo].d)), k = s * 1.25 / 24;
+      ctx.save(); ctx.translate(p.x - 12 * k, p.y - 12 * k); ctx.scale(k, k);
+      ctx.lineWidth = 2.4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = o.tinta; ctx.stroke(g);
+      ctx.restore();
+    }
+  });
   var fasesOn = { Amarilla: true, Naranja: true, Roja: true, Emergencia: true };
   var mesSin = 0, gravedad = "";
 
@@ -708,7 +759,7 @@
       var d = document.createElement("div");
       d.className = "barra-fila";
       d.title = f.k + ": " + fmt1.format(f.v) + (opciones.suf || "");
-      d.innerHTML = '<span class="et">' + esc(f.k) + '</span><span class="pista-b"><div class="valor-b" style="width:0"></div></span><span class="v">' + (opciones.dec ? fmt1 : fmt0).format(f.v) + "</span>";
+      d.innerHTML = '<span class="et">' + (f.ico || "") + esc(f.k) + '</span><span class="pista-b"><div class="valor-b" style="width:0"></div></span><span class="v">' + (opciones.dec ? fmt1 : fmt0).format(f.v) + "</span>";
       if (f.activo) d.style.background = "rgba(51,140,237,.16)";
       if (opciones.clic) d.addEventListener("click", function () { opciones.clic(f); });
       el.appendChild(d);
@@ -784,15 +835,15 @@
     capas.eventos = L.geoJSON(null, {
       pane: "even", filter: function (f) { return evVisible(f.properties); },
       pointToLayer: function (f, ll) {
-        var p = f.properties;
-        return L.circleMarker(ll, { renderer: lienzo.even, radius: 3.5 + Math.min(7, Math.sqrt(p.afectadas || 0) / 3),
-          color: "rgba(10,12,18,.8)", weight: 1, fillColor: COLOR_FASE[p.fase] || "#8a8f99", fillOpacity: 0.92 });
+        var p = f.properties, claro = p.fase === "Amarilla" || p.fase === "Naranja";
+        return new IconoCanvas(ll, { renderer: lienzo.even, radius: 8 + Math.min(5, Math.sqrt(p.afectadas || 0) / 6),
+          color: "rgba(10,12,18,.85)", fillColor: COLOR_FASE[p.fase] || "#8a8f99", tinta: claro ? "#1a1205" : "#ffffff", glifo: glifoDe(p.evento) });
       },
       onEachFeature: function (f, l) {
         l.bindPopup(function () {
           var p = f.properties, claro = p.fase === "Amarilla" || p.fase === "Naranja";
           return '<div class="ficha"><span class="estado-tag" style="background:' + COLOR_FASE[p.fase] + ";color:" + (claro ? "#0b0b0b" : "#fff") + '">' +
-            esc(etiquetaFase(p.fase)) + "</span><h4>" + esc(p.evento) + "</h4>" + tabla([
+            esc(etiquetaFase(p.fase)) + '</span><h4 class="con-ico">' + svgGlifo(glifoDe(p.evento), null, 18) + esc(p.evento) + "</h4>" + tabla([
               ["Fecha", fechaLarga(p.fecha)], ["Categoría", p.categoria], ["Causa", p.causa], ["Sector", p.lugar], ["Parroquia", lugarDe(p.cod)],
               ["Personas afectadas", fmt0.format(p.afectadas || 0)], ["Damnificadas", p.damnificadas ? fmt0.format(p.damnificadas) : ""],
               ["Fallecidas", p.fallecidas ? fmt0.format(p.fallecidas) : ""], ["Viviendas afectadas", p.viviendas ? fmt0.format(p.viviendas) : ""],
@@ -804,15 +855,15 @@
     capas.siniestros = L.geoJSON(null, {
       pane: "sini", filter: function (f) { return siVisible(f.properties); },
       pointToLayer: function (f, ll) {
-        return L.circleMarker(ll, f.properties.fallecidos > 0
-          ? { renderer: lienzo.sini, radius: 4.2, color: COLOR_SINI, weight: 1.6, fillColor: "#ffffff", fillOpacity: 1 }
-          : { renderer: lienzo.sini, radius: 2.4, stroke: false, fillColor: COLOR_SINI, fillOpacity: 0.55 });
+        return f.properties.fallecidos > 0
+          ? new IconoCanvas(ll, { renderer: lienzo.sini, radius: 7, color: COLOR_SINI, fillColor: "#ffffff", tinta: "#0b4f6c", glifo: "auto" })
+          : L.circleMarker(ll, { renderer: lienzo.sini, radius: 2.4, stroke: false, fillColor: COLOR_SINI, fillOpacity: 0.55 });
       },
       onEachFeature: function (f, l) {
         l.bindPopup(function () {
           var p = f.properties;
           return '<div class="ficha"><span class="estado-tag" style="background:' + (p.fallecidos ? "#ffffff" : COLOR_SINI) + '">Siniestro de tránsito</span>' +
-            "<h4>" + esc(p.tipo) + "</h4>" + tabla([["Fecha", fechaLarga(p.fecha)], ["Causa probable", p.causa], ["Fallecidos", fmt0.format(p.fallecidos || 0)],
+            '<h4 class="con-ico">' + svgGlifo("auto", null, 18) + esc(p.tipo) + "</h4>" + tabla([["Fecha", fechaLarga(p.fecha)], ["Causa probable", p.causa], ["Fallecidos", fmt0.format(p.fallecidos || 0)],
               ["Lesionados", fmt0.format(p.lesionados || 0)], ["Parroquia", lugarDe(p.cod)], ["Fuente", "ANT · siniestros 2026"]]) + "</div>";
         }, POPUP_RIESGO);
         l.on("click", L.DomEvent.stopPropagation);
@@ -899,7 +950,8 @@
 
     var porTipo = {};
     ev.forEach(function (p) { porTipo[p.evento || "Otro"] = (porTipo[p.evento || "Otro"] || 0) + 1; });
-    barras($("graf-eventos"), Object.keys(porTipo).map(function (k) { return { k: k, v: porTipo[k] }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 7), { suf: " eventos" });
+    barras($("graf-eventos"), Object.keys(porTipo).map(function (k) { return { k: k, v: porTipo[k], ico: svgGlifo(glifoDe(k), null, 14) }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 8), { suf: " eventos" });
+    leyendaIconos(ev);
 
     var porMes = {}, max = $("f-mes").options.length - 1;
     siTodos.forEach(function (p) { porMes[p.mes] = (porMes[p.mes] || 0) + 1; });
@@ -908,6 +960,17 @@
     barras($("graf-meses"), filas, { suf: " siniestros", clic: function (f) {
       mesSin = mesSin === f.mes ? 0 : f.mes; $("f-mes").value = mesSin; riesgos(); guardarHash();
     } });
+  }
+
+  // Leyenda de íconos: cada tipo de evento con su símbolo y cuántos hay en el área
+  function leyendaIconos(ev) {
+    var n = {};
+    ev.forEach(function (p) { var g = glifoDe(p.evento); n[g] = (n[g] || 0) + 1; });
+    var ks = Object.keys(GLIFOS).filter(function (k) { return k !== "auto"; });
+    $("leyenda-iconos").innerHTML = ks.map(function (k) {
+      return '<div class="ico-item' + (n[k] ? "" : " vacio") + '"><span class="ico-disco">' + svgGlifo(k, "#1a1205", 15) + "</span><span>" +
+        esc(GLIFOS[k].et) + "</span><b>" + fmt0.format(n[k] || 0) + "</b></div>";
+    }).join("");
   }
 
   /* ---------- Tarjeta flotante al pasar el cursor ---------- */
@@ -1401,8 +1464,20 @@
       g.beginPath(); g.arc(px, py, 1.3 * u, 0, Math.PI * 2); g.fillStyle = relleno; g.fill();
       if (borde) { g.strokeStyle = borde; g.lineWidth = 0.45 * u; g.stroke(); }
     };
+    var icono = function (k, cx, cy, tinta) {
+      var kk = 1.9 * u / 24; g.save(); g.translate(cx - 12 * kk, cy - 12 * kk); g.scale(kk, kk);
+      g.lineWidth = 2.6; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = tinta; g.stroke(new Path2D(GLIFOS[k].d)); g.restore();
+    };
     if (riesgoListo && map.hasLayer(capas.eventos)) {
       y += 5.5 * u;
+      txt("Tipo de evento (ícono):", x0, y, 2.3 * u, "#191919", 600); y += 4.6 * u;
+      ["inundacion", "deslizamiento", "lluvia", "erosion", "vendaval", "aluvion", "hundimiento", "tormenta"].forEach(function (k, i) {
+        var lx = x0 + (i % 4) * colDer / 4, ly = y + Math.floor(i / 4) * 4.6 * u;
+        g.beginPath(); g.arc(lx + 1.6 * u, ly - 1 * u, 1.6 * u, 0, Math.PI * 2); g.fillStyle = "#f0f0f0"; g.fill(); g.strokeStyle = "#999"; g.lineWidth = 0.15 * u; g.stroke();
+        icono(k, lx + 1.6 * u, ly - 1 * u, "#191919");
+        txt(GLIFOS[k].et.split(" ")[0], lx + 4 * u, ly, 2.1 * u, "#191919");
+      });
+      y += 10 * u;
       txt("Eventos 2026 según alerta vigente:", x0, y, 2.3 * u, "#191919", 600); y += 4.2 * u;
       FASES.forEach(function (f, i) {
         var lx = x0 + i * colDer / 4;
@@ -1414,7 +1489,7 @@
       y += 5.5 * u;
       punto(x0 + 1.3 * u, y - 1 * u, COLOR_SINI);
       txt("Siniestro de tránsito", x0 + 4 * u, y, 2.4 * u, "#191919");
-      punto(x0 + colDer / 2 + 2 * u, y - 1 * u, "#ffffff", COLOR_SINI);
+      punto(x0 + colDer / 2 + 2 * u, y - 1 * u, "#ffffff", COLOR_SINI); icono("auto", x0 + colDer / 2 + 2 * u, y - 1 * u, "#0b4f6c");
       txt("Con fallecidos", x0 + colDer / 2 + 5 * u, y, 2.4 * u, "#191919");
     }
 
@@ -1428,7 +1503,7 @@
     // Pie
     g.fillStyle = "#e7e7e7"; g.fillRect(m, H - pie, W - 2 * m, 0.25 * u);
     txt("Fuentes: " + (cfg.fuentes || ""), m, H - pie + 5 * u, 2.3 * u, "#666666");
-    txt("Sistema de referencia: WGS84 (EPSG:4326) · Elaborado: " + (sesion ? sesion.nombre : "usuario público") + " · " + location.host, m, H - pie + 8.6 * u, 2.3 * u, "#666666");
+    txt("Sistema de referencia: WGS84 (EPSG:4326) · Realizado por: " + (cfg.autor || (sesion ? sesion.nombre : "usuario público")) + " · " + location.host, m, H - pie + 8.6 * u, 2.3 * u, "#666666");
     return c;
   }
 

@@ -9,6 +9,7 @@ window.GEOPORTAL_CONFIG = {
   titulo: "Geoportal Ecuador",
   subtitulo: "Territorio y Red Vial Estatal",
   institucion: "Proyecto integrador · Curso Geoportales con IA",
+  autor: "Javier Revelo",
 
   SUPABASE_URL: "https://jcxzvscadmfvbttbdqpw.supabase.co",
   SUPABASE_KEY: "sb_publishable_uMUGdArTtJfgwaPelKn_0g_d6SOvL7L",   // clave PUBLICABLE (segura en el navegador con RLS)
