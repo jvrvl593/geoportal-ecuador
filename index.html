@@ -101,6 +101,7 @@
 
       <h2 class="titulo-sec">Mapa base</h2>
       <div class="bases" id="bases"></div>
+      <p class="credito">Realizado por <b>Javier Revelo</b></p>
     </section>
 
     <section id="tab-riesgos" class="tab">
@@ -108,6 +109,9 @@
       <label class="capa"><input type="checkbox" data-capa="eventos" checked><span class="sw"></span>Mostrar eventos adversos en el mapa</label>
       <p class="pista">Eventos registrados por la SNGR desde la alerta amarilla. Cada punto toma el color de la alerta vigente el día del evento. Toca una etapa para mostrarla u ocultarla.</p>
       <ol id="linea-alertas" class="linea-alertas"></ol>
+      <h2 class="titulo-sec">Iconografía · tipo de evento</h2>
+      <p class="pista">El ícono indica el tipo de evento; el color del disco, la alerta vigente, y el tamaño, las personas afectadas.</p>
+      <div id="leyenda-iconos" class="leyenda-iconos"></div>
 
       <h2 class="titulo-sec">Siniestros de tránsito 2026</h2>
       <label class="capa"><input type="checkbox" data-capa="siniestros" checked><span class="sw"></span>Mostrar siniestros en el mapa</label>
@@ -119,7 +123,7 @@
       </div>
       <div class="leyenda-tema">
         <div class="ley-item"><i class="pt" style="background:#29c5f6"></i>Siniestro de tránsito</div>
-        <div class="ley-item"><i class="pt fatal"></i>Siniestro con fallecidos</div>
+        <div class="ley-item"><span class="ico-disco blanco"><svg class="glifo" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14M6 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M15 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" fill="none" stroke="#0b4f6c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Siniestro con fallecidos</div>
       </div>
       <p class="pista">Fuente: base de datos de la ANT. Incluye de enero a octubre de 2026, el último mes publicado (noviembre aún no está disponible).</p>
       <p id="msg-riesgos" class="pista"></p>
@@ -241,6 +245,7 @@
       </ul>
       <h3>Cómo está hecho</h3>
       <p>Leaflet en el navegador · Supabase (PostgreSQL + PostGIS) con su API REST · Ellipsis Drive (WMS) · publicado en Vercel. Proyecto final del curso <i>Geoportales con IA</i>.</p>
+      <p class="autoria">Realizado por <b>Javier Revelo</b> · 2026</p>
       <h3>Fuentes</h3>
       <p class="pista">CONALI / CNE 2022 (límites) · MTOP 2019 (red vial estatal) · SNGR (eventos adversos y resoluciones de alerta 2026) · ANT (siniestros de tránsito 2026) · MapBiomas Ecuador (cobertura 2024).</p>
     </div>
