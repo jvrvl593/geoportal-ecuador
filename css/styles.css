@@ -344,3 +344,16 @@ body.der-plegado .leaflet-top.leaflet-right, body.der-plegado .leaflet-bottom.le
 .acerca li { margin: 3px 0; }
 .acerca b { color: var(--tinta); }
 .acerca + .btn { margin-top: 14px; }
+
+/* ---------- Iconografía de eventos y créditos ---------- */
+.leyenda-iconos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin-bottom: 6px; }
+.ico-item { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 6px; font-size: 11.5px; color: var(--tinta-2); line-height: 1.2; }
+.ico-item b { font-size: 11.5px; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.ico-item.vacio { opacity: .38; }
+.ico-disco { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #f5c400; box-shadow: 0 0 0 1px rgba(0,0,0,.6); flex: none; }
+.ico-disco.blanco { background: #fff; box-shadow: 0 0 0 2px #29c5f6; width: 20px; height: 20px; }
+.ley-item .ico-disco { margin-right: 0; }
+.barra-fila .et .glifo, h4.con-ico .glifo { vertical-align: -3px; margin-right: 5px; opacity: .9; }
+.credito { font-size: 11.5px; color: var(--tinta-3); text-align: center; margin: 18px 0 4px; }
+.credito b, .autoria b { color: var(--tinta); }
+.autoria { margin: 12px 0 0; font-size: 13px; color: var(--tinta-2); border-top: 1px solid var(--linea); padding-top: 10px; }
