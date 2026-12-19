@@ -145,6 +145,27 @@
     otro: { et: "Otro evento", d: "M12 3L2 20h20L12 3zM12 9v5M12 17v.5" },
     auto: { et: "Siniestro de tránsito", d: "M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14M6 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M15 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" }
   };
+  // Íconos de las tarjetas de indicadores (mismo estilo de línea)
+  var ICONOS_KPI = {
+    area: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zM9 3v15M15 6v15",
+    parr: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
+    cant: "M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z",
+    km: "M8 3L4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3",
+    dens: "M4 18a8 8 0 1 1 16 0M12 18l4-6M8 14h.5M12 10v.5M16 14h.5",
+    buen: "M12 2l8 3.5v6c0 5-3.4 8.7-8 10.5-4.6-1.8-8-5.5-8-10.5v-6L12 2zM8.5 12l2.5 2.5 4.5-5",
+    malo: "M12 3l8 17H4L12 3zM9 14h6M7.5 18h9M12 7v3",
+    apo: "M4 5h16v11H9l-5 4V5zM8 9h8M8 12.5h5",
+    ev: GLIFOS.otro.d,
+    pers: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6",
+    viv: "M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6",
+    sin: GLIFOS.auto.d,
+    fall: "M12 3v18M7 8h10",
+    les: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"
+  };
+  function icoKpi(k) {
+    return ICONOS_KPI[k] ? '<i class="kpi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONOS_KPI[k] +
+      '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></i>' : "";
+  }
   var path2D = {};
   function glifoDe(evento) {
     var t = String(evento || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -710,7 +731,7 @@
     var cont = $("kpis");
     if (!cont.children.length) {
       cont.innerHTML = kpis.map(function (k) {
-        return '<div class="kpi" style="--k:' + k.k + '"><b id="k-' + k.id + '">0</b><span>' + esc(k.et) + '</span><em id="ke-' + k.id + '"></em></div>';
+        return '<div class="kpi" style="--k:' + k.k + '"><b id="k-' + k.id + '">0</b><span class="kpi-et">' + icoKpi(k.id) + esc(k.et) + '</span><em id="ke-' + k.id + '"></em></div>';
       }).join("");
     }
     kpis.forEach(function (k) {
@@ -938,7 +959,7 @@
     var cont = $("kpis-riesgo");
     if (!cont.children.length) {
       cont.innerHTML = kp.map(function (k, i) {
-        return '<div class="kpi" style="--k:' + k.k + '"><b id="kr-' + i + '">0</b><span>' + esc(k.et) + '</span><em id="kre-' + i + '"></em></div>';
+        return '<div class="kpi" style="--k:' + k.k + '"><b id="kr-' + i + '">0</b><span class="kpi-et">' + icoKpi(["ev", "pers", "viv", "sin", "fall", "les"][i]) + esc(k.et) + '</span><em id="kre-' + i + '"></em></div>';
       }).join("");
     }
     kp.forEach(function (k, i) { animar($("kr-" + i), k.v || 0); $("kre-" + i).textContent = k.extra || ""; });
