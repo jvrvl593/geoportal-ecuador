@@ -2,7 +2,7 @@
 
 Este geoportal sigue la ruta del curso **Geoportales con IA**: QGIS → PostGIS/Supabase → Leaflet → Ellipsis Drive → Vercel.
 
-**Capas:** provincias, cantones y parroquias (CONALI/CNE 2022), estado de la red vial estatal (MTOP 2019), eventos adversos de la época lluviosa y El Niño 2026 por etapa de alerta (SNGR) y siniestros de tránsito de enero a octubre de 2026 (ANT).
+**Capas:** provincias, cantones y parroquias (CONALI/CNE 2022), estado de la red vial estatal (MTOP 2019), eventos adversos de la época lluviosa y El Niño 2026 por etapa de alerta (SNGR) y siniestros de tránsito de enero a octubre de 2026 (ANT). Además hay 16 **capas temáticas** en seis grupos: salud, turismo, ambiente, amenaza volcánica, amenaza sísmica y geológica, y planificación.
 
 El botón **ⓘ** de la barra superior abre el resumen del geoportal, que también aparece en la primera visita.
 
@@ -97,9 +97,9 @@ python tools/preparar_capas.py
 
 ## Estructura
 ```
-index.html  css/styles.css  js/config.js  js/app.js  vercel.json
-data/   provincias, cantones, parroquias, red_vial, aportes (.geojson)
-sql/    01_tablas · 02_vistas_funciones · 03_seguridad_rls
+index.html  css/styles.css  js/config.js  js/app.js  js/tematicas.js  vercel.json
+data/   provincias, cantones, parroquias, red_vial, aportes, eventos, siniestros y 16 capas temáticas (.geojson)
+sql/    01_tablas · 02_vistas_funciones · 03_seguridad_rls · 04_riesgos_2026 · 05_capas_tematicas
 tools/  preparar_capas.py · cargar_supabase.py
 ```
 
@@ -114,3 +114,21 @@ tools/  preparar_capas.py · cargar_supabase.py
   - Unos 7.200 registros tenían la coordenada sin coma decimal (por ejemplo `-784918691`). Se corrigieron reubicando la coma y validando que el punto cayera en su provincia.
   - 5 registros sin coordenada válida se descartaron.
 - Cuando la ANT publique noviembre, regenera el GeoJSON, recarga la tabla y ejecuta `refresh materialized view public.capas_riesgo;`.
+
+## Capas temáticas: fuentes y límites
+Se guardan en la tabla `capas_tematicas` (`sql/05_capas_tematicas.sql`) y se describen en `js/tematicas.js`. Cada una se descarga al encenderla. Si Supabase no responde, el visor usa la copia de `data/`.
+
+| Capa | Fuente | Registros | Qué debes saber |
+|---|---|---|---|
+| `salud` | MSP · GeoSalud, abril 2026 | 3.091 | Sin unidades móviles ni ambulancias (601). Otros 447 establecimientos fijos no tienen coordenadas en la fuente. |
+| `bupa` | BUPA · proveedores para emergencias | 59 | Los convenios cambian con frecuencia. |
+| `alojamiento` | MINTUR · catastro, noviembre 2025 | 4.921 | De 5.478 alojamientos, 326 no tienen coordenada legible y 231 caen fuera de su provincia. No se publican RUC, propietario, teléfono ni correo. |
+| `areas_protegidas` | MAATE · SNAP, junio 2026 | 81 | |
+| `volcanes`, `ceniza`, `lahares`, `peligro_volcanico` | IG-EPN | 99 · 45 · 28 · 41 | La ceniza solo cubre Cotopaxi y Sumaco. |
+| `sismos` | IG-EPN | 6.120 | Magnitud 3 o más, de 1901 a diciembre de 2026. |
+| `peligro_sismico` | IG-EPN | 12 | Aceleración para un período de retorno de 475 años. |
+| `fallas_tectonicas` | GEM (CC BY-SA 4.0) e IG-EPN | 190 | |
+| `fallas_geologicas` | IIGE | 2.878 | El detalle 1:100 000 solo cubre el sur; las regionales cubren el país. |
+| `zonas`, `distritos`, `circuitos`, `subcircuitos` | Policía Nacional, capa en ArcGIS Online (2025) | 9 · 140 · 1.134 · 1.871 | No es una descarga oficial. Las zonas se derivan de los distritos. |
+
+Para actualizar una capa, reemplaza sus filas en `capas_tematicas` y ejecuta `refresh materialized view public.capas_tematicas_web;`.

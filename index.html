@@ -91,6 +91,11 @@
         <label class="capa"><input type="checkbox" data-capa="siniestros" checked><span class="sw"></span>Siniestros de tránsito 2026</label>
       </div>
 
+      <h2 class="titulo-sec">Capas temáticas</h2>
+      <p class="pista">Abre un grupo y enciende las capas que necesites; cada una se descarga al activarla.</p>
+      <div id="grupos-tematicos" class="grupos"></div>
+      <button id="btn-despejar" class="btn sec ancho" type="button" title="Oculta eventos, siniestros, vías, ráster y color de parroquias">Despejar el mapa</button>
+
       <h2 class="titulo-sec">Ráster · Ellipsis Drive</h2>
       <div id="rasters" class="rasters"><p class="pista">Configura tu capa pública de Ellipsis Drive en js/config.js.</p></div>
       <label class="campo">Colorear parroquias por
@@ -237,12 +242,13 @@
   <dialog id="dlg-acerca" class="dialogo ancho">
     <div class="dlg-cab"><h2>Acerca del geoportal</h2><button type="button" class="cerrar" data-cerrar>✕</button></div>
     <div class="acerca">
-      <p class="lead"><b>Geoportal Ecuador</b> reúne en un solo mapa web el territorio del país y sus riesgos de 2026: la división político-administrativa (24 provincias, cantones y parroquias), la red vial estatal y su estado, los eventos adversos de la época lluviosa y del fenómeno El Niño y los siniestros de tránsito. Sirve para ver dónde se concentran los daños y las vías críticas y para comparar territorios con indicadores que cambian según el filtro.</p>
+      <p class="lead"><b>Geoportal Ecuador</b> reúne en un solo mapa web el territorio del país y sus riesgos de 2026: la división político-administrativa (24 provincias, cantones y parroquias), la red vial estatal y su estado, los eventos adversos de la época lluviosa y del fenómeno El Niño y los siniestros de tránsito. A eso suma capas temáticas de salud, turismo, áreas protegidas, amenaza volcánica y sísmica, y niveles de planificación. Sirve para ver dónde se concentran los daños y las vías críticas y para comparar territorios con indicadores que cambian según el filtro.</p>
       <h3>Qué puedes hacer</h3>
       <ul>
         <li><b>Filtrar</b> por provincia, cantón o parroquia, o con un clic en el mapa; los indicadores y gráficos se recalculan.</li>
         <li><b>Seguir las alertas de 2026</b> (pestaña Riesgos): amarilla el 18 de mayo, naranja el 20 de julio, roja el 29 de agosto y emergencia nacional el 13 de diciembre, con los eventos de cada etapa.</li>
         <li><b>Revisar los siniestros de tránsito</b> de enero a octubre de 2026 por mes y gravedad.</li>
+        <li><b>Encender capas temáticas</b>: establecimientos de salud y red BUPA, alojamiento turístico, áreas protegidas, volcanes, ceniza, lahares, sismos, fallas y coordinaciones zonales, distritos, circuitos y subcircuitos.</li>
         <li><b>Registrar un aporte ciudadano</b> con el formulario; se guarda en la base de datos al instante.</li>
         <li>Ver la <b>cobertura del suelo 2024</b> (ráster de Ellipsis Drive), <b>exportar</b> el mapa en PDF o PNG y <b>compartirlo</b> por QR.</li>
       </ul>
@@ -250,7 +256,7 @@
       <p>Leaflet en el navegador · Supabase (PostgreSQL + PostGIS) con su API REST · Ellipsis Drive (WMS) · publicado en Vercel. Proyecto final del curso <i>Geoportales con IA</i>.</p>
       <p class="autoria">Realizado por <b>Javier Revelo</b> · 2026</p>
       <h3>Fuentes</h3>
-      <p class="pista">CONALI / CNE 2022 (límites) · MTOP 2019 (red vial estatal) · SNGR (eventos adversos y resoluciones de alerta 2026) · ANT (siniestros de tránsito 2026) · MapBiomas Ecuador (cobertura 2024).</p>
+      <p class="pista">CONALI / CNE 2022 (límites) · MTOP 2019 (red vial estatal) · SNGR (eventos adversos y resoluciones de alerta 2026) · ANT (siniestros de tránsito 2026) · MapBiomas Ecuador (cobertura 2024) · MSP GeoSalud (abril 2026) · BUPA (proveedores para emergencias) · MINTUR (catastro, noviembre 2025) · MAATE (SNAP, junio 2026) · IG-EPN (volcanes, mapas de peligro, sismos) · IIGE y GEM (fallas) · Policía Nacional, capa de subcircuitos publicada en ArcGIS Online (distritos, circuitos y subcircuitos; las zonas se derivan de los distritos).</p>
     </div>
     <button class="btn primario ancho" data-cerrar>Explorar el mapa</button>
   </dialog>
@@ -291,6 +297,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/tematicas.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
