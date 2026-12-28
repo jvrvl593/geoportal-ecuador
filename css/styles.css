@@ -382,3 +382,24 @@ body.der-plegado .leaflet-top.leaflet-right, body.der-plegado .leaflet-bottom.le
   .marca-txt { min-width: 0; }
   .marca-txt h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
 }
+
+/* ---------- Capas temáticas ---------- */
+.grupos { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.grupo { border: 1px solid var(--linea); border-radius: 10px; background: rgba(0, 0, 0, .18); }
+.grupo > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; font-size: 13px; font-weight: 600; }
+.grupo > summary::-webkit-details-marker { display: none; }
+.grupo > summary::after { content: "›"; color: var(--tinta-3); transition: transform .2s; }
+.grupo[open] > summary::after { transform: rotate(90deg); }
+.grupo > summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 10px; }
+.grupo > summary span { flex: 1; }
+.grupo > summary em { font-style: normal; font-weight: 500; font-size: 11px; color: var(--tinta-2); }
+.grupo .capas { padding: 0 9px 6px; margin: 0; }
+.capa .nom { flex: 1; min-width: 0; }
+.capa .cuenta { font-size: 11px; font-weight: 600; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.capa.cargando .sw::after { animation: pulso-capa .7s ease-in-out infinite alternate; }
+.capa.fallo .cuenta { color: #ff8787; }
+@keyframes pulso-capa { to { opacity: .35; } }
+.detalle-capa { margin: 0 0 8px 40px; }
+.ley-item i.ln { width: 16px; height: 4px; border-radius: 2px; flex: none; }
+.ley-item i { flex: none; }
+@media (prefers-reduced-motion: reduce) { .capa.cargando .sw::after { animation: none; } }
