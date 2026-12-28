@@ -79,6 +79,36 @@
     .forEach(function (p) { map.createPane(p[0]).style.zIndex = p[1]; });
   map.getPane("etq").style.pointerEvents = "none";
   map.getPane("mascara").style.pointerEvents = "none";
+  // Hay un lienzo (canvas) por panel y el navegador solo entrega el ratón al de más arriba.
+  // Este repartidor busca, de arriba hacia abajo, qué lienzo tiene un elemento bajo el cursor.
+  (function () {
+    var P = L.Canvas.prototype, clic = P._onClick, mover = P._onMouseMove, ultimoMov = 0;
+    function lienzosOrdenados(m) {
+      var r = [];
+      m.eachLayer(function (l) { if (l instanceof L.Canvas && l._ctx) r.push(l); });
+      return r.sort(function (a, b) { return (+b._container.parentNode.style.zIndex || 400) - (+a._container.parentNode.style.zIndex || 400); });
+    }
+    function toca(r, pt) {
+      for (var o = r._drawFirst; o; o = o.next) if (o.layer.options.interactive && o.layer._containsPoint(pt)) return true;
+      return false;
+    }
+    function destino(yo, e, lista) {
+      var pt = yo._map.mouseEventToLayerPoint(e);
+      return lista.filter(function (r) { return toca(r, pt); })[0] || null;
+    }
+    P._onClick = function (e) {
+      if (!this._map) return;
+      return clic.call(destino(this, e, lienzosOrdenados(this._map)) || this, e);
+    };
+    P._onMouseMove = function (e) {
+      if (!this._map || this._map.dragging.moving() || this._map._animatingZoom) return;
+      var t = Date.now(); if (t - ultimoMov < 40) return; ultimoMov = t;
+      var lista = lienzosOrdenados(this._map), d = destino(this, e, lista);
+      lista.forEach(function (r) { if (r !== d) r._handleMouseOut(e); });
+      if (d) mover.call(d, e);
+      this._container.style.cursor = d && d !== lienzo.parr ? "pointer" : "";
+    };
+  })();
   var lienzo = {};
   ["parr", "mascara", "cant", "prov", "vias", "sini", "even", "aportes"].forEach(function (p) { lienzo[p] = L.canvas({ pane: p, padding: 0.3 }); });
 
@@ -203,6 +233,9 @@
   var fasesOn = { Amarilla: true, Naranja: true, Roja: true, Emergencia: true };
   var mesSin = 0, gravedad = "";
 
+  var rasterOff = false;
+  var tematicas = null, temInicial = [];           // capas temáticas (js/tematicas.js), se guardan en #k=
+
   function codSel() { return sel.q || sel.c || sel.p || ""; }
   function nivel() { return sel.q ? 3 : sel.c ? 2 : sel.p ? 1 : 0; }
   function enSel(cod) { var s = codSel(); return !s || (cod || "").indexOf(s) === 0; }
@@ -219,6 +252,11 @@
     if (h.get("f")) { var foff = h.get("f").split(","); Object.keys(fasesOn).forEach(function (k) { fasesOn[k] = foff.indexOf(k) < 0; }); }
     mesSin = Math.min(12, Math.max(0, +h.get("m") || 0));
     gravedad = /^(fatal|heridos)$/.test(h.get("g") || "") ? h.get("g") : "";
+    (h.get("o") || "").split(",").filter(Boolean).forEach(function (k) {
+      if (k === "raster") rasterOff = true;
+      $$('input[data-capa="' + k.replace(/[^a-z_]/g, "") + '"]').forEach(function (c) { c.checked = false; });
+    });
+    temInicial = (h.get("k") || "").split(",").filter(Boolean);
     return h.get("b") || "oscuro";
   }
   function guardarHash() {
@@ -233,6 +271,11 @@
     if (foff.length) h.set("f", foff.join(","));
     if (mesSin) h.set("m", mesSin);
     if (gravedad) h.set("g", gravedad);
+    if (tematicas && tematicas.activas().length) h.set("k", tematicas.activas().join(","));
+    else if (!tematicas && temInicial.length) h.set("k", temInicial.join(","));
+    var apag = $$(".capas input[data-capa]").filter(function (c) { return c.closest("#tab-explorar") && !c.checked; }).map(function (c) { return c.dataset.capa; });
+    if (rasterOff) apag.push("raster");
+    if (apag.length) h.set("o", apag.join(","));
     var s = h.toString();
     history.replaceState(null, "", location.pathname + location.search.replace(/[?&]ref=qr/, "") + (s ? "#" + s : ""));
   }
@@ -250,6 +293,20 @@
 
   function cargarCapa(nombre) {
     if (VIVO) return rpc("capa_geojson", { p_capa: nombre });
+    return archivoCapa(nombre);
+  }
+  // Capa temática: desde PostGIS y, si Supabase no responde, desde la copia publicada en data/
+  function cargarTematica(nombre) {
+    return cargarCapa(nombre).then(function (fc) {
+      if (!fc || !fc.features) throw new Error("respuesta vacía");
+      return fc;
+    }).catch(function (e) {
+      if (!VIVO) throw e;
+      console.warn("Supabase no entregó " + nombre + " (" + e.message + "); se usa la copia local.");
+      return archivoCapa(nombre);
+    });
+  }
+  function archivoCapa(nombre) {
     return fetch("data/" + nombre + ".geojson").then(function (r) {
       if (!r.ok) throw new Error("No se encontró data/" + nombre + ".geojson");
       return r.json();
@@ -509,6 +566,7 @@
   }
   var rasterNum = 0, marcosRaster = {};
   function agregarRaster(capa, titulo, bbox, encender) {
+    if (rasterOff) encender = false;
     var id = "raster" + (rasterNum++), fila = document.createElement("div");
     fila.className = "raster";
     fila.innerHTML = '<label class="capa"><input type="checkbox"' + (encender ? " checked" : "") + '><span class="sw"></span><span class="et">' + esc(titulo) + "</span></label>" +
@@ -519,7 +577,10 @@
     capa.setOpacity(0.9);
     var chk = fila.querySelector("input[type=checkbox]"), rango = fila.querySelector("input[type=range]");
     if (encender) capa.addTo(map);
-    chk.addEventListener("change", function () { if (chk.checked) capa.addTo(map); else map.removeLayer(capa); });
+    chk.addEventListener("change", function () {
+      if (chk.checked) capa.addTo(map); else map.removeLayer(capa);
+      rasterOff = !$$("#rasters input[type=checkbox]").some(function (c) { return c.checked; }); guardarHash();
+    });
     rango.addEventListener("input", function () { capa.setOpacity(rango.value / 100); fila.querySelector(".op").textContent = rango.value + "%"; });
     if (bbox) {
       var b = L.latLngBounds(bbox), todoPais = b.getEast() - b.getWest() > 5;
@@ -581,6 +642,7 @@
     indicadores();
     leyendaTema();
     riesgos();
+    if (tematicas) tematicas.aplicar();
     guardarHash();
     if (opciones.volar !== false) volar();
   }
@@ -654,15 +716,35 @@
     Object.keys(estadosOn).forEach(function (k) { estadosOn[k] = true; });
     $$("#f-estado input").forEach(function (c) { c.checked = true; });
     jerarquia = ""; $$("#f-jer button").forEach(function (x) { x.classList.toggle("activo", x.dataset.v === ""); });
+    if (tematicas) tematicas.apagar();
     elegir(0);
   });
   $$("input[data-capa]").forEach(function (chk) {
     chk.addEventListener("change", function () {
       // el mismo interruptor puede estar en "Capas" y en "Riesgos 2026": se mantienen sincronizados
       $$('input[data-capa="' + chk.dataset.capa + '"]').forEach(function (o) { o.checked = chk.checked; });
+      guardarHash();
       var c = capas[chk.dataset.capa]; if (!c) return;
       if (chk.checked) c.addTo(map); else map.removeLayer(c);
     });
+  });
+  // Despejar: oculta lo que tapa a las capas temáticas; el segundo toque lo devuelve
+  var despejado = null;
+  $("btn-despejar").addEventListener("click", function () {
+    var poner = function (c, v) { if (c.checked !== v) { c.checked = v; c.dispatchEvent(new Event("change")); } };
+    if (despejado) {
+      despejado.chk.forEach(function (c) { poner(c, true); });
+      tema = despejado.tema; despejado = null;
+    } else {
+      var lista = $$("#rasters input[type=checkbox]").concat(["eventos", "siniestros", "red_vial"].map(function (k) { return document.querySelector('#tab-explorar input[data-capa="' + k + '"]'); }))
+        .filter(function (c) { return c.checked; });
+      despejado = { chk: lista, tema: tema };
+      lista.forEach(function (c) { poner(c, false); });
+      tema = "";
+    }
+    $("f-tema").value = tema;
+    this.textContent = despejado ? "Mostrar de nuevo las capas base" : "Despejar el mapa";
+    aplicar({ volar: false });
   });
 
   function nombreSel(n) {
@@ -1516,6 +1598,25 @@
 
     // QR al geoportal con los mismos filtros
     var qrTam = 26 * u, qx = W - m - qrTam, qy = H - pie - qrTam - 2 * u;
+    // Leyenda de las capas temáticas encendidas: dentro del mapa, abajo a la derecha
+    var lt = tematicas ? tematicas.leyenda() : [];
+    if (lt.length) {
+      var filasT = [], previa = "";
+      lt.forEach(function (l) { if (l.capa !== previa) { filasT.push({ t: l.capa }); previa = l.capa; } filasT.push(l); });
+      var porCol = Math.max(8, Math.min(26, Math.ceil(filasT.length / Math.ceil(filasT.length / 26)))), nCol = Math.min(3, Math.ceil(filasT.length / porCol));
+      var af = 3.7 * u, ac = 56 * u, bw = nCol * ac + 4 * u, bh = Math.min(porCol, filasT.length) * af + 5 * u;
+      var lx0 = marco.x + marco.w - bw - 3 * u, ly0 = marco.y + marco.h - bh - 3 * u;
+      g.fillStyle = "rgba(255,255,255,.93)"; g.fillRect(lx0, ly0, bw, bh);
+      filasT.slice(0, porCol * nCol).forEach(function (l, i) {
+        var fx = lx0 + 3 * u + Math.floor(i / porCol) * ac, fy = ly0 + 5 * u + (i % porCol) * af;
+        if (l.t) { txt(l.t.length > 42 ? l.t.slice(0, 41) + "…" : l.t, fx, fy, 2.2 * u, "#191919", 700); return; }
+        g.fillStyle = l.color; g.strokeStyle = "#666666"; g.lineWidth = 0.12 * u;
+        if (l.forma === "pt") { g.beginPath(); g.arc(fx + 1.5 * u, fy - 0.8 * u, 1.1 * u, 0, Math.PI * 2); g.fill(); g.stroke(); }
+        else if (l.forma === "ln") g.fillRect(fx, fy - 1.2 * u, 3.2 * u, 0.8 * u);
+        else { g.fillRect(fx, fy - 1.9 * u, 3 * u, 2.2 * u); g.strokeRect(fx, fy - 1.9 * u, 3 * u, 2.2 * u); }
+        txt(l.et, fx + 4.4 * u, fy, 2.1 * u, "#333333");
+      });
+    }
     try { g.drawImage(qrCanvas(urlCompartir(), Math.round(qrTam)), qx, qy, qrTam, qrTam); } catch (e) { /* sin QR */ }
     txt("Abre este mapa", qx - 3 * u, qy + 9 * u, 2.8 * u, "#191919", 700, "right");
     txt("en tu celular con", qx - 3 * u, qy + 13 * u, 2.4 * u, "#666666", 400, "right");
@@ -1572,6 +1673,11 @@
     $("capa-estado").classList.add("oculto");
     registrarVisita();
     cargarRiesgos();
+    if (window.GeoTematicas) {
+      tematicas = window.GeoTematicas({ map: map, esc: esc, tabla: tabla, IconoCanvas: IconoCanvas, GLIFOS: GLIFOS, POPUP: POPUP_RIESGO, lugarDe: lugarDe,
+        enSel: enSel, codSel: codSel, cargarCapa: cargarTematica, guardar: guardarHash, modoClic: function () { return modoClic; } });
+      tematicas.restaurar(temInicial);
+    }
     setTimeout(primeraVisita, 700);
   }).catch(function (err) {
     console.error(err);
